@@ -17,6 +17,8 @@
     "INSTALLER_THEME_ERROR": "Utilice /THEME=auto, /THEME=light o /THEME=dark.",
     "INSTALLER_FAILED": "La instalación no terminó. Cierre este instalador y vuelva a intentarlo. Si el problema persiste, descargue el instalador nuevamente.",
     "INSTALLER_RUNNING": "DeepSeek Harness se está ejecutando. Salga de la bandeja del sistema y vuelva a intentarlo.",
+    "INSTALLER_UPDATE_BUSY": "Actualización en pausa. Guarda tu trabajo, cierra DeepSeek Harness y las aplicaciones o procesos de línea de comandos que lo usen y vuelve a intentarlo.",
+    "INSTALLER_UPDATE_LOCATION": "No se encontró la instalación registrada de DeepSeek Harness. Ejecuta el instalador manualmente para confirmar la carpeta de instalación.",
     "INSTALLER_DIRECTORY_FAILED": "No se pudo reemplazar el directorio de instalación.",
     "INSTALLER_DIRECTORY_HINT": "Verifique el acceso al directorio de instalación y cierre los programas usando sus archivos, luego ejecute el instalador nuevamente. Copie los detalles del error si el problema persiste.",
     "INSTALLER_DIRECTORY_RESTORE_HINT": "No se pudo restaurar la instalación anterior. Mantenga el directorio de respaldo que se muestra en los detalles del error y comuníquese con el soporte antes de volver a instalar.",

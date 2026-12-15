@@ -15,7 +15,11 @@
     "launch-failure-retry-and-prompt-dismissal",
     "running-app-rejected-before-welcome-and-extraction",
     "silent-running-app-rejected-before-extraction",
+    "unattended-update-rejects-busy-installation",
+    "cancel-busy-update-preserves-running-app",
+    "retry-busy-update-relaunches-registered-app",
     "app-started-on-welcome-rejected-before-extraction",
+    "update-rejects-unregistered-empty-directory",
     "silent-update-retains-directory-and-ignores-unrelated-process",
     "invalid-destination-rejection",
     "uninstall"

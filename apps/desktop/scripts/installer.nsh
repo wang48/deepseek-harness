@@ -76,6 +76,10 @@ ManifestDPIAware true
   ${If} ${Silent}
     Call InstallerPreflight
     ${If} $InstallerError != ""
+      ${If} ${isUpdated}
+      ${AndIf} ${isForceRun}
+        MessageBox MB_OK|MB_ICONEXCLAMATION|MB_SETFOREGROUND "$InstallerError"
+      ${EndIf}
       SetErrorLevel 2
       Quit
     ${EndIf}
@@ -185,6 +189,9 @@ ManifestDPIAware true
   System::Call '$PLUGINSDIR\window-frame.dll::InstallerFindProcess(w "$INSTDIR\${APP_EXECUTABLE_FILENAME}") i.R0 ?c'
   ${If} $R0 == 0
     ${If} ${isUpdated}
+      !ifndef BUILD_UNINSTALLER
+        dshWaitForExit:
+      !endif
       StrCpy $R1 0
       ${DoWhile} $R0 == 0
         Sleep 250
@@ -194,15 +201,26 @@ ManifestDPIAware true
           ${ExitDo}
         ${EndIf}
       ${Loop}
-    ${EndIf}
-    ${If} $R0 == 0
-      MessageBox MB_OK|MB_ICONINFORMATION "$(INSTALLER_RUNNING)" /SD IDOK
-      SetErrorLevel 2
-      Quit
+      !ifndef BUILD_UNINSTALLER
+        ; A separate CLI can outlive the desktop process during an in-app restart.
+        ${If} $R0 == 0
+        ${AndIf} ${Silent}
+        ${AndIf} ${isForceRun}
+          MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION|MB_SETFOREGROUND "$(INSTALLER_UPDATE_BUSY)" IDRETRY dshWaitForExit
+        ${EndIf}
+      !endif
     ${EndIf}
   ${EndIf}
-  ${If} $R0 < 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "$(INSTALLER_UI_ERROR)" /SD IDOK
+  ${If} $R0 <= 0
+    ${If} $R0 == 0
+      MessageBox MB_OK|MB_ICONINFORMATION "$(INSTALLER_RUNNING)" /SD IDOK
+    ${Else}
+      MessageBox MB_OK|MB_ICONEXCLAMATION "$(INSTALLER_UI_ERROR)" /SD IDOK
+    ${EndIf}
+    !ifndef BUILD_UNINSTALLER
+      ; The second check runs after extraction, before directory replacement.
+      Call dshCleanupDirectories
+    !endif
     SetErrorLevel 2
     Quit
   ${EndIf}

@@ -128,6 +128,17 @@ function Run-Silent([string]$Arguments, [int]$Code) {
     if (-not $process.WaitForExit(60000)) { throw 'Silent setup did not exit' }
     if ($process.ExitCode -ne $Code) { throw "Silent setup returned $($process.ExitCode), expected $Code" }
 }
+function Wait-LaunchedApp {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $launched = Get-Process -Name $ProductName -ErrorAction SilentlyContinue
+        if ($launched) { break }
+        Start-Sleep -Milliseconds 25
+    } while ($timer.Elapsed.TotalSeconds -lt 15)
+    if (-not $launched -or $launched.Path -ne $appPath) { throw 'Expected the installed test application to launch' }
+    $processes.Add($launched)
+    return $launched
+}
 try {
     $process = Start-Setup light
     $results.Add('welcome-presented-on-first-show')
@@ -198,14 +209,7 @@ try {
         throw 'Trailing separators changed the registered installation directory'
     }
     $results.Add('registered-directory-with-trailing-separators')
-    $timer = [Diagnostics.Stopwatch]::StartNew()
-    do {
-        $app = Get-Process -Name $ProductName -ErrorAction SilentlyContinue
-        if ($app) { break }
-        Start-Sleep -Milliseconds 25
-    } while ($timer.Elapsed.TotalSeconds -lt 15)
-    if (-not $app -or $app.Path -ne $appPath) { throw 'Finish did not launch the installed test application' }
-    $processes.Add($app)
+    $app = Wait-LaunchedApp
     $results.Add('registered-directory-and-checked-launch')
     $results.Add('launch-failure-retry-and-prompt-dismissal')
 
@@ -225,8 +229,32 @@ try {
     if ($app.HasExited) { throw 'Silent rejection stopped the running application' }
     if (Get-ChildItem -LiteralPath $OutputDirectory -Directory -Filter 'Installed App.new-*') { throw 'Silent rejection staged payload files' }
     $results.Add('silent-running-app-rejected-before-extraction')
+    Run-Silent '/S --updated' 2
+    if ($app.HasExited) { throw 'Unattended update stopped the running application' }
+    $results.Add('unattended-update-rejects-busy-installation')
+
+    function Start-BlockedUpdate {
+        $setup = Start-Process -FilePath $Installer -ArgumentList '/S --updated --force-run' -PassThru -WindowStyle Hidden
+        $processes.Add($setup)
+        [void](Wait-Control $setup $copy.INSTALLER_UPDATE_BUSY -Dialog)
+        if (Get-ChildItem -LiteralPath $OutputDirectory -Directory -Filter 'Installed App.new-*') { throw 'Busy update staged files' }
+        return $setup
+    }
+    $process = Start-BlockedUpdate
+    Dismiss $process $copy.INSTALLER_UPDATE_BUSY
+    if (-not $process.WaitForExit(10000) -or $process.ExitCode -ne 2 -or $app.HasExited) { throw 'Cancel did not preserve the running application' }
+    $results.Add('cancel-busy-update-preserves-running-app')
+
+    $process = Start-BlockedUpdate
+    $dialog = [InstallerCapture]::TopLevel((Wait-Control $process $copy.INSTALLER_UPDATE_BUSY -Dialog))
     Dismiss $app 'Installer test application is running.'
     if (-not $app.WaitForExit(10000)) { throw 'Test application did not exit' }
+    [InstallerCapture]::Click([InstallerCapture]::GetDlgItem($dialog, 4))
+    if (-not $process.WaitForExit(60000) -or $process.ExitCode -ne 0) { throw 'Retry failed after the application exited' }
+    $app = Wait-LaunchedApp
+    Dismiss $app 'Installer test application is running.'
+    if (-not $app.WaitForExit(10000)) { throw 'Relaunched application did not exit' }
+    $results.Add('retry-busy-update-relaunches-registered-app')
 
     $process = Start-Setup dark
     $app = Start-Process -FilePath $appPath -PassThru -WindowStyle Hidden
@@ -237,6 +265,14 @@ try {
     Dismiss $app 'Installer test application is running.'
     if (-not $app.WaitForExit(10000)) { throw 'Test application did not exit' }
     $results.Add('app-started-on-welcome-rejected-before-extraction')
+
+    $emptyPath = Join-Path $OutputDirectory 'Empty App'
+    New-Item -ItemType Directory -Path $emptyPath | Out-Null
+    Run-Silent ('/S --updated /D=' + $emptyPath) 2
+    if (Get-ChildItem -LiteralPath $emptyPath -Force) { throw 'Update installed into an empty directory' }
+    $registration = Get-ItemProperty ('HKCU:\Software\' + $RegistryKey)
+    if ($registration.InstallLocation -ne $installPath -or -not (Test-Path -LiteralPath $appPath)) { throw 'Rejected update changed the registered installation' }
+    $results.Add('update-rejects-unregistered-empty-directory')
 
     $otherPath = Join-Path $OutputDirectory 'Other Installation'
     New-Item -ItemType Directory -Path $otherPath | Out-Null

@@ -127,6 +127,10 @@ Function InstallerPreflight
     ReadRegStr $0 HKCU "${INSTALL_REGISTRY_KEY}" "InstallLocation"
     ${If} $0 != $INSTDIR
     ${OrIfNot} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+        ${If} ${isUpdated}
+            StrCpy $InstallerError "$(INSTALLER_UPDATE_LOCATION)"
+            Return
+        ${EndIf}
         FindFirst $0 $1 "$INSTDIR\*.*"
         ${DoWhile} $1 != ""
             ${If} $1 != "."
